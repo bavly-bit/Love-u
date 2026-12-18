@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I Love You ❤️</title>
+<meta name="claude:search" content="Animated canvas art showing a glowing pink heart shape made entirely of the phrase 'I love you' repeated in English, German, Spanish, Turkish, Italian and Arabic, curving in concentric rings in one uniform color that pulse gently. A lightweight, smooth romantic typographic heart animation.">
+<style>
+  :root{ --bg:#0a0710; }
+  @media (prefers-color-scheme: light){ :root{ --bg:#0a0710; } }
+  html,body{
+    margin:0; height:100%; background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden;
+  }
+  canvas{ display:block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let dpr = Math.min(devicePixelRatio || 1, 2);
+
+function resize(){
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  canvas.style.width = innerWidth + "px";
+  canvas.style.height = innerHeight + "px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  buildAllRings(); // إعادة حساب المواضع عند تغيير المقاس
+}
+
+const phrases = [
+  "I Love You", "Ich Liebe Dich", "Te Quiero", "Seni Seviyorum",
+  "Ti Amo", "أحبك", "كنبغيك", "بحبك"
+];
+
+function heartPoint(t){
+  const x = 16*Math.pow(Math.sin(t),3);
+  const y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
+  return {x, y:-y};
+}
+
+const rings = [
+  { scaleFactor: 1.00, lang: 0, size: 1.00 },
+  { scaleFactor: 0.82, lang: 1, size: 0.92 },
+  { scaleFactor: 0.66, lang: 2, size: 0.85 },
+  { scaleFactor: 0.50, lang: 3, size: 0.78 },
+  { scaleFactor: 0.36, lang: 4, size: 0.70 },
+  { scaleFactor: 0.24, lang: 5, size: 0.62 },
+];
+
+// نحسب مواضع الحروف مرة واحدة فقط لكل حلقة (بدل كل فريم)
+let ringGlyphs = []; // لكل حلقة: [{x,y,angle}]
+let ringFontSizes = [];
+
+function buildRing(ringScaleFactor, sizeFactor){
+  const baseScale = Math.min(innerWidth, innerHeight) / 34;
+  const fontSize = Math.max(11, baseScale * 0.9 * sizeFactor * 0.14 * 10 * 0.9);
+  const steps = 300; // دقة كافية وخفيفة
+  const glyphs = [];
+  let traveled = 0;
+  const stepNeeded = fontSize * 0.62;
+  let prev = heartPoint(0);
+  for(let i=1;i<=steps;i++){
+    const t = (i/steps) * Math.PI*2;
+    const cur = heartPoint(t);
+    const x1 = prev.x*ringScaleFactor, y1 = prev.y*ringScaleFactor;
+    const x2 = cur.x*ringScaleFactor,  y2 = cur.y*ringScaleFactor;
+    const dx = (x2-x1)*baseScale, dy = (y2-y1)*baseScale;
+    const segLen = Math.sqrt(dx*dx+dy*dy);
+    traveled += segLen;
+    if (traveled >= stepNeeded){
+      traveled = 0;
+      glyphs.push({ x:x1, y:y1, angle: Math.atan2(dy,dx) });
+    }
+    prev = cur;
+  }
+  return { glyphs, fontSize, baseScale };
+}
+
+function buildAllRings(){
+  ringGlyphs = [];
+  ringFontSizes = [];
+  rings.forEach(r=>{
+    const built = buildRing(r.scaleFactor, r.size);
+    ringGlyphs.push(built.glyphs);
+    ringFontSizes.push(built.fontSize);
+  });
+}
+
+addEventListener('resize', resize);
+resize();
+
+let frame = 0;
+const hue = 345;
+
+function draw(){
+  frame++;
+  ctx.fillStyle = "rgba(10,7,16,0.22)";
+  ctx.fillRect(0,0,innerWidth,innerHeight);
+
+  const cx = innerWidth/2;
+  const cy = innerHeight/2;
+  const beat = 1 + Math.sin(frame*0.045)*0.035;
+
+  rings.forEach((ring, idx)=>{
+    const glyphs = ringGlyphs[idx];
+    if(!glyphs || glyphs.length === 0) return;
+    const fontSize = ringFontSizes[idx];
+    const phrase = phrases[(ring.lang + Math.floor(frame/900)) % phrases.length];
+    const text = (phrase + "   ·   ");
+    const dir = (idx % 2 === 0) ? 1 : -1;
+    const speed = 0.25 - idx*0.015;
+    const offset = Math.floor(frame * speed) * dir;
+
+    ctx.font = `${fontSize}px 'Segoe UI', Tahoma, Arial, sans-serif`;
+    ctx.fillStyle = `hsl(${hue}, 95%, 70%)`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for(let i=0;i<glyphs.length;i++){
+      const g = glyphs[i];
+      let ci = (i + offset) % text.length;
+      if (ci < 0) ci += text.length;
+      const ch = text[ci];
+      if (ch === " ") continue;
+
+      const px = cx + g.x*beat*(Math.min(innerWidth, innerHeight)/34);
+      const py = cy + g.y*beat*(Math.min(innerWidth, innerHeight)/34);
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(g.angle);
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    }
+  });
+
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
